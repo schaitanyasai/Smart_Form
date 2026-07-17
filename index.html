@@ -179,7 +179,12 @@ const supabaseClient = supabase.createClient(
 ========================================================= */
 
 const params = new URLSearchParams(window.location.search);
+
 const clientId = params.get("client_id");
+
+const hostname = window.location.hostname;
+
+let activeClientId = null;
 
 /* =========================================================
    ✅ DOM ELEMENTS
@@ -190,26 +195,29 @@ const submitBtn = document.getElementById("submitBtn");
 const errorMsg = document.getElementById("error-msg");
 const clientLabel = document.getElementById("client-label");
 
-/* =========================================================
-   ✅ VALIDATE CLIENT FROM SUPABASE
-========================================================= */
+ 
+   async function validateClient() {
 
-async function validateClient() {
+  let query;
 
-  if (!clientId) {
-    document.body.innerHTML = `
-      <div class="loading">
-        Invalid Client Link
-      </div>
-    `;
-    return false;
+  if (clientId) {
+
+    query = supabaseClient
+      .from("client_config")
+      .select("*")
+      .eq("client_id", clientId)
+      .single();
+
+  } else {
+
+    query = supabaseClient
+      .from("client_config")
+      .select("*")
+      .eq("custom_domain", hostname)
+      .single();
   }
 
-  const { data, error } = await supabaseClient
-    .from("client_config")
-    .select("*")
-    .eq("client_id", clientId)
-    .single();
+  const { data, error } = await query;
 
   if (error || !data) {
 
@@ -222,6 +230,8 @@ async function validateClient() {
     return false;
   }
 
+  activeClientId = data.client_id;
+
   clientLabel.innerText =
     `Connected to ${data.client_name}`;
 
@@ -230,9 +240,7 @@ async function validateClient() {
   return true;
 }
 
-/* =========================================================
-   ✅ PHONE CLEANING
-========================================================= */
+ 
 
 phoneInput.addEventListener("input", function () {
 
@@ -309,7 +317,7 @@ async function submitLead() {
         },
 
         body: JSON.stringify({
-          client_id: clientId,
+          client_id: activeClientId,
           name,
           phone,
           email,
