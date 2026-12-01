@@ -1,359 +1,975 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Smart Property Enquiry</title>
+<meta charset="utf-8">
+<title>Property enquiry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070707">
+<style>
+  :root {
+    --bg: #070707;
+    --card: rgba(255,255,255,0.045);
+    --card-solid: #121212;
+    --line: rgba(255,255,255,0.10);
+    --line-strong: rgba(255,255,255,0.22);
+    --text: #f5f5f5;
+    --muted: #a8a8a8;
+    --faint: #6f6f6f;
+    --red: #e04848;
+    --red-deep: #a52222;
+    --red-soft: rgba(224,72,72,0.14);
+    --ok: #4ade80;
+    --err: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background:
+      radial-gradient(900px 480px at 50% -8%, rgba(224,72,72,0.22), transparent 70%),
+      radial-gradient(700px 400px at 100% 100%, rgba(165,34,34,0.16), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .shell { width: 100%; max-width: 480px; }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    margin: 4px 2px 18px;
+    color: var(--muted); font-size: 13px; letter-spacing: .02em;
+  }
+  .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 12px var(--red); }
+  .brand strong { color: var(--text); font-weight: 600; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px 18px 20px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+  }
+  @media (min-width: 520px) { .card { padding: 28px 28px 24px; } }
 
-  <!-- ✅ MOBILE -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  h1 { font-size: 22px; line-height: 1.2; margin: 0 0 6px; font-weight: 700; letter-spacing: -.01em; }
+  .lede { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  h1:focus { outline: none; }
 
-  <!-- ✅ SUPABASE -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+  /* progress */
+  .progress { display: flex; gap: 6px; margin: 0 0 20px; }
+  .progress .seg { flex: 1; }
+  .progress .bar { height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .progress .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--red-deep)); transition: width .3s ease; }
+  .progress .seg.done .bar i, .progress .seg.now .bar i { width: 100%; }
+  .progress .name { margin-top: 6px; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+  .progress .seg.now .name { color: var(--text); }
 
-  <style>
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #0d0d0d;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-      color: white;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    }
+  .step { display: none; }
+  .step.active { display: block; animation: rise .22s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .step.active { animation: none; } .progress .bar i { transition: none; } }
 
-    .container {
-      background: #121212;
-      padding: 30px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 420px;
-      box-shadow: 0 0 40px rgba(0,0,0,0.6);
-    }
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
+  legend, label.lab { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin: 0 0 8px; padding: 0; }
+  .opt { font-weight: 400; color: var(--faint); }
+  .hint { font-size: 12px; color: var(--faint); margin: 6px 0 0; }
 
-    h2 {
-      margin-bottom: 5px;
-    }
+  /* choice chips (real radio inputs) */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .chip span {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: rgba(255,255,255,0.03); color: var(--text); font-size: 14px;
+    transition: border-color .15s, background .15s;
+  }
+  .chip input:hover + span { border-color: var(--line-strong); }
+  .chip input:checked + span { border-color: var(--red); background: var(--red-soft); }
+  .chip input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  .chips.grid3 .chip { flex: 1 1 calc(33.333% - 8px); }
+  .chips.grid2 .chip { flex: 1 1 calc(50% - 8px); }
+  .chips .chip span { width: 100%; }
 
-    p {
-      font-size: 14px;
-      color: #aaa;
-      margin-bottom: 25px;
-    }
+  input[type=text], input[type=tel], input[type=email], textarea, select {
+    width: 100%; min-height: 48px; padding: 12px 14px;
+    background: rgba(255,255,255,0.05); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px;
+    font: inherit; font-size: 16px; /* 16px stops iOS zooming in */
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #aaa 50%), linear-gradient(135deg, #aaa 50%, transparent 50%); background-position: calc(100% - 20px) 21px, calc(100% - 14px) 21px; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 34px; }
+  select option { background: #1a1a1a; color: #fff; }
+  textarea { min-height: 112px; resize: vertical; }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  input:focus, textarea:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(224,72,72,.22); }
+  .invalid { border-color: var(--err) !important; }
 
-    input, textarea, select {
-      width: 100%;
-      padding: 12px;
-      margin-bottom: 15px;
-      border-radius: 8px;
-      border: none;
-      outline: none;
-      background: #1e1e1e;
-      color: white;
-      font-size: 14px;
-      box-sizing: border-box;
-    }
+  .money { display: flex; align-items: stretch; gap: 8px; }
+  .money .cur { display: flex; align-items: center; padding: 0 14px; min-width: 64px; justify-content: center; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); color: var(--muted); font-weight: 600; font-size: 14px; }
+  .money .cur[hidden] { display: none; }
+  .budget-line { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .budget-line .compact { font-size: 13px; color: var(--muted); min-height: 18px; flex: 1; }
 
-    input::placeholder,
-    textarea::placeholder {
-      color: #777;
-    }
+  .phone { display: flex; gap: 8px; }
+  .phone select { width: 128px; flex: 0 0 128px; }
 
-    textarea {
-      height: 80px;
-      resize: none;
-    }
+  /* voice */
+  .storybox { position: relative; }
+  .mic-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .btn-mic {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px;
+    border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(255,255,255,0.05);
+    color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn-mic:hover { border-color: #fff; }
+  .btn-mic svg { width: 18px; height: 18px; }
+  .btn-mic.rec { background: var(--red-soft); border-color: var(--red); }
+  .btn-mic.rec .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .btn-mic.rec .pulse { animation: none; } }
+  .btn-link { background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 10px 6px; min-height: 44px; }
+  .timer { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  .voice-note { font-size: 12px; color: var(--faint); margin: 8px 0 0; }
+  .voice-status { font-size: 13px; margin: 8px 0 0; min-height: 18px; color: var(--muted); }
+  .voice-status.err { color: var(--err); }
+  .voice-status.ok { color: var(--ok); }
 
-    select {
-      color: #aaa;
-    }
+  /* buttons */
+  .actions { display: flex; gap: 10px; margin-top: 8px; }
+  .btn {
+    flex: 1; min-height: 52px; padding: 14px 18px; border-radius: 14px; border: 0;
+    font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff;
+    background: linear-gradient(180deg, var(--red), var(--red-deep));
+    box-shadow: 0 8px 24px rgba(224,72,72,.28);
+    transition: transform .08s, filter .15s, opacity .15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; }
+  .btn.ghost { flex: 0 0 auto; background: transparent; border: 1px solid var(--line-strong); box-shadow: none; color: var(--text); padding: 14px 20px; }
 
-    button {
-      width: 100%;
-      padding: 14px;
-      background: #7c3aed;
-      border: none;
-      border-radius: 10px;
-      color: white;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.2s;
-    }
+  .err { color: var(--err); font-size: 13px; min-height: 18px; margin: 4px 0 12px; }
+  .notice { font-size: 12px; color: var(--faint); margin: 14px 2px 0; text-align: center; }
 
-    button:hover {
-      background: #6d28d9;
-    }
+  .center { text-align: center; padding: 18px 4px 6px; }
+  .tick { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; background: var(--red-soft); border: 1px solid var(--red); }
+  .tick svg { width: 30px; height: 30px; }
+  .summary { text-align: left; margin: 20px 0 6px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); font-size: 14px; color: var(--muted); }
+  .summary b { color: var(--text); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; font-weight: 600; }
 
-    .note {
-      font-size: 12px;
-      color: #777;
-      margin-bottom: 10px;
-    }
+  .skeleton { height: 14px; border-radius: 8px; background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.12), rgba(255,255,255,.05)); background-size: 200% 100%; animation: sk 1.2s linear infinite; margin: 10px 0; }
+  @keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-    .loading {
-      text-align: center;
-      color: #aaa;
-      font-size: 14px;
-    }
-  </style>
+  /* v3: voice first */
+  .voice-hero { margin: 0 0 12px; }
+  .btn-hero {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
+    min-height: 64px; padding: 14px 18px; border-radius: 16px; border: 0; cursor: pointer;
+    font: inherit; font-size: 17px; font-weight: 700; color: #fff;
+    background: linear-gradient(180deg, var(--red), var(--red-deep));
+    box-shadow: 0 10px 28px rgba(224,72,72,.32);
+  }
+  .btn-hero:hover { filter: brightness(1.08); }
+  .btn-hero:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .btn-hero[disabled] { opacity: .6; cursor: wait; }
+  .btn-hero svg { width: 24px; height: 24px; flex: 0 0 auto; }
+  .btn-hero.rec { background: #1a1a1a; border: 1px solid var(--red); box-shadow: none; }
+  .btn-hero.rec .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--red); animation: pulse 1.1s ease-in-out infinite; }
+  .hero-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+  .or-line { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; margin: 6px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .fill-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn-soft { min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(255,255,255,0.05); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-soft:hover { border-color: #fff; }
+  .btn-soft[disabled] { opacity: .6; cursor: wait; }
+  .detail-card { margin-top: 18px; padding: 16px 14px 4px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,0.025); }
+  .detail-card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 0 0 14px; }
+  .ai > legend::after, .ai > label.lab::after { content: "Filled from what you said"; margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--red); }
+  details.more { margin: 0 0 14px; border-top: 1px solid var(--line); padding-top: 4px; }
+  details.more > summary { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; font-weight: 600; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary::after { content: "+"; margin-left: auto; font-size: 20px; color: var(--muted); }
+  details.more[open] > summary::after { content: "\2212"; }
+  details.more > summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 8px; }
+  .rent-only { display: none; }
+  .is-rent .rent-only { display: block; }
+  .is-rent .buy-only { display: none; }
+  .btn-retry { margin-top: 6px; }
+</style>
 </head>
-
 <body>
+<main class="shell">
 
-  <div class="container" id="form-container">
+  <div class="brand" id="brand"><span class="dot" aria-hidden="true"></span><span id="brand-text">Property enquiry</span></div>
 
-    <h2>Smart Property Enquiry</h2>
-
-    <p id="client-label">
-      Fill this form and our agent will contact you within minutes.
-    </p>
-
-    <input id="name" placeholder="Full Name" />
-
-    <input
-      id="phone"
-      placeholder="WhatsApp (e.g. 971XXXXXXXXX / 1XXXXXXXXX)"
-      inputmode="numeric"
-    />
-
-    <input id="email" placeholder="Email Address" />
-
-    <label style="font-size:13px; color:#bbb; display:block; margin-bottom:6px;">
-      Property Requirement (be specific)
-    </label>
-
-    <textarea
-      id="requirement"
-      placeholder="Enter your property requirement..."
-    ></textarea>
-
-    <div style="font-size:12px; color:#777; margin-top:-8px; margin-bottom:15px;">
-      Example: Need 2BHK in Dubai Marina under 2M, ready to buy.
-      Mention: area, bedrooms, budget, purpose and preferences
+  <div class="card" id="card" aria-live="polite">
+    <div id="loading">
+      <div class="skeleton" style="width:60%"></div>
+      <div class="skeleton" style="width:90%"></div>
+      <div class="skeleton" style="width:75%"></div>
     </div>
 
-    <select id="timeline">
-      <option value="">Select Timeline</option>
-      <option>Immediately</option>
-      <option>Within 2-3 weeks</option>
-      <option>1-3 months</option>
-      <option>Just exploring</option>
-    </select>
-
-    <div id="error-msg" style="font-size:13px; margin-bottom:10px;"></div>
-
-    <button
-      id="submitBtn"
-      onclick="submitLead()"
-      disabled
-      style="opacity:0.5; cursor:not-allowed;"
-    >
-      Submit
-    </button>
-
-    <div
-      id="success-msg"
-      style="display:none; color:#4ade80; margin-top:10px;"
-    >
-      Lead submitted successfully ✓
+    <div id="notfound" hidden>
+      <h1 id="nf-title">This link is not valid</h1>
+      <p class="lede" id="nf-text">Please check the link you were given, or ask the agency to send it again.</p>
     </div>
 
+    <div id="loaderr" hidden>
+      <h1>We could not load this page</h1>
+      <p class="lede">Please check your internet connection and try again.</p>
+      <div class="actions btn-retry"><button type="button" class="btn" id="retry">Try again</button></div>
+    </div>
+
+    <noscript><p class="lede">This form needs JavaScript. Please turn it on, or open the link in another browser.</p></noscript>
+
+    <form id="form" hidden novalidate autocomplete="on">
+      <div class="progress" id="progress" aria-hidden="true">
+        <div class="seg now"><div class="bar"><i></i></div><div class="name">Your enquiry</div></div>
+        <div class="seg"><div class="bar"><i></i></div><div class="name">You</div></div>
+      </div>
+
+      <!-- STEP 1 -->
+      <section class="step active" data-step="1" aria-labelledby="h1">
+        <h1 id="h1" tabindex="-1">What are you looking for?</h1>
+        <p class="lede" id="lede1">Tell us in your own words, then check the details.</p>
+
+        <div class="voice-hero" id="mic-row" hidden>
+          <button type="button" class="btn-hero" id="mic" aria-label="Record your answer by voice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+            <span id="mic-label">Tap and tell us what you want</span>
+          </button>
+          <div class="hero-sub">
+            <span class="timer" id="timer" hidden>0:00</span>
+            <button type="button" class="btn-link" id="mic-cancel" hidden>Cancel</button>
+          </div>
+          <div class="or-line"><span>or type it</span></div>
+        </div>
+
+        <label class="lab sr" for="story">What are you looking for, in your own words</label>
+        <textarea id="story" maxlength="1500" placeholder="For example: a 2 bedroom apartment in Dubai Marina, up to 2 million, I want to move within a month."></textarea>
+        <div class="fill-row" id="fill-row" hidden>
+          <button type="button" class="btn-soft" id="fill">Fill in the details for me</button>
+        </div>
+        <div class="voice-status" id="voice-status" role="status"></div>
+        <p class="voice-note" id="voice-note" hidden>Speak in any language, up to 90 seconds. We do not keep the recording; it is sent to our speech to text service only to write out the words. Check everything before you send.</p>
+
+        <div class="detail-card" id="details">
+          <h2>The details</h2>
+
+          <fieldset data-field="intent">
+            <legend>Are you looking to</legend>
+            <div class="chips grid2">
+              <label class="chip"><input type="radio" name="intent" value="buy"><span>Buy</span></label>
+              <label class="chip"><input type="radio" name="intent" value="rent"><span>Rent</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset data-field="type">
+            <legend>Type of property</legend>
+            <div class="chips grid3" id="types">
+              <label class="chip"><input type="radio" name="type" value="apartment"><span>Apartment</span></label>
+              <label class="chip"><input type="radio" name="type" value="villa or house"><span>Villa / House</span></label>
+              <label class="chip"><input type="radio" name="type" value="townhouse"><span>Townhouse</span></label>
+              <label class="chip"><input type="radio" name="type" value="penthouse"><span>Penthouse</span></label>
+              <label class="chip"><input type="radio" name="type" value="plot of land"><span>Plot / Land</span></label>
+              <label class="chip"><input type="radio" name="type" value="commercial property"><span>Commercial</span></label>
+              <label class="chip"><input type="radio" name="type" value=""><span>Not sure</span></label>
+            </div>
+          </fieldset>
+
+          <fieldset id="beds-set" data-field="beds">
+            <legend>Bedrooms</legend>
+            <div class="chips grid3" id="beds">
+              <label class="chip"><input type="radio" name="beds" value="studio"><span>Studio</span></label>
+              <label class="chip"><input type="radio" name="beds" value="1"><span>1</span></label>
+              <label class="chip"><input type="radio" name="beds" value="2"><span>2</span></label>
+              <label class="chip"><input type="radio" name="beds" value="3"><span>3</span></label>
+              <label class="chip"><input type="radio" name="beds" value="4"><span>4</span></label>
+              <label class="chip"><input type="radio" name="beds" value="5+"><span>5+</span></label>
+            </div>
+          </fieldset>
+
+          <div style="margin-bottom:18px" data-field="area">
+            <label class="lab" for="area">Where? <span class="opt">(area or city)</span></label>
+            <input type="text" id="area" maxlength="120" placeholder="Area or city" autocomplete="off">
+          </div>
+
+          <div style="margin-bottom:18px" data-field="budget">
+            <label class="lab" for="budget" id="budget-label">Your budget, up to</label>
+            <div class="money">
+              <div class="cur" id="cur" hidden></div>
+              <input type="text" id="budget" inputmode="numeric" placeholder="Enter an amount" autocomplete="off" maxlength="16">
+            </div>
+            <div class="chips grid2" id="period-row" data-field="period" style="margin-top:8px" hidden>
+              <label class="chip"><input type="radio" name="period" value="month"><span>per month</span></label>
+              <label class="chip"><input type="radio" name="period" value="year"><span>per year</span></label>
+            </div>
+            <div class="budget-line">
+              <div class="compact" id="compact" aria-live="polite"></div>
+              <label class="chip" style="flex:0 0 auto"><input type="checkbox" id="budgetUnsure"><span style="min-height:36px;padding:6px 12px;font-size:13px">Not decided yet</span></label>
+            </div>
+          </div>
+
+          <fieldset data-field="timeline">
+            <legend>When do you want to move forward?</legend>
+            <div class="chips grid2">
+              <label class="chip"><input type="radio" name="timeline" value="Immediately"><span>Immediately</span></label>
+              <label class="chip"><input type="radio" name="timeline" value="Within 2-3 weeks"><span>Within 2-3 weeks</span></label>
+              <label class="chip"><input type="radio" name="timeline" value="1-3 months"><span>In 1-3 months</span></label>
+              <label class="chip"><input type="radio" name="timeline" value="Just exploring"><span>Just exploring</span></label>
+            </div>
+          </fieldset>
+
+          <details class="more" id="more">
+            <summary>More details (optional)</summary>
+            <fieldset data-field="purpose" class="buy-only" style="margin-top:12px">
+              <legend>What is it for?</legend>
+              <div class="chips grid3">
+                <label class="chip"><input type="radio" name="purpose" value="to live in"><span>Live in it</span></label>
+                <label class="chip"><input type="radio" name="purpose" value="as an investment"><span>Investment</span></label>
+                <label class="chip"><input type="radio" name="purpose" value="for both living and investment"><span>Both</span></label>
+              </div>
+            </fieldset>
+            <fieldset data-field="status" class="buy-only">
+              <legend>Ready or still being built?</legend>
+              <div class="chips grid2">
+                <label class="chip"><input type="radio" name="status" value="ready to move in"><span>Ready to move in</span></label>
+                <label class="chip"><input type="radio" name="status" value="off-plan"><span>Off-plan</span></label>
+                <label class="chip"><input type="radio" name="status" value=""><span>Either</span></label>
+              </div>
+            </fieldset>
+            <fieldset data-field="financing" class="buy-only">
+              <legend>How will you pay?</legend>
+              <div class="chips grid2">
+                <label class="chip"><input type="radio" name="financing" value="Paying in cash."><span>Cash</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Has a mortgage approved."><span>Mortgage approved</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Needs a mortgage."><span>Need a mortgage</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Paying part in cash and part by loan."><span>Part cash, part loan</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Wants a developer payment plan."><span>Developer payment plan</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Needs to sell their current property first."><span>Selling my property first</span></label>
+                <label class="chip"><input type="radio" name="financing" value="Has not decided how to pay yet."><span>Not sure yet</span></label>
+              </div>
+            </fieldset>
+            <fieldset data-field="furnish" class="rent-only" style="margin-top:12px">
+              <legend>Furnishing</legend>
+              <div class="chips grid3">
+                <label class="chip"><input type="radio" name="furnish" value="furnished"><span>Furnished</span></label>
+                <label class="chip"><input type="radio" name="furnish" value="unfurnished"><span>Unfurnished</span></label>
+                <label class="chip"><input type="radio" name="furnish" value=""><span>Either</span></label>
+              </div>
+            </fieldset>
+            <fieldset data-field="contact">
+              <legend>Best way to reach you</legend>
+              <div class="chips grid3">
+                <label class="chip"><input type="radio" name="contact" value="WhatsApp"><span>WhatsApp</span></label>
+                <label class="chip"><input type="radio" name="contact" value="a phone call"><span>Phone call</span></label>
+                <label class="chip"><input type="radio" name="contact" value="email"><span>Email</span></label>
+              </div>
+            </fieldset>
+            <fieldset data-field="ctime">
+              <legend>Best time to reach you</legend>
+              <div class="chips grid2">
+                <label class="chip"><input type="radio" name="ctime" value="morning"><span>Morning</span></label>
+                <label class="chip"><input type="radio" name="ctime" value="afternoon"><span>Afternoon</span></label>
+                <label class="chip"><input type="radio" name="ctime" value="evening"><span>Evening</span></label>
+                <label class="chip"><input type="radio" name="ctime" value="any time"><span>Any time</span></label>
+              </div>
+            </fieldset>
+          </details>
+        </div>
+
+        <div class="err" id="err1" role="alert"></div>
+        <div class="actions"><button type="button" class="btn" id="next1">Continue</button></div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step" data-step="2" aria-labelledby="h2">
+        <h1 id="h2" tabindex="-1">How can we reach you?</h1>
+        <p class="lede" id="lede3">Your details go only to the agency.</p>
+
+        <div style="margin-bottom:16px">
+          <label class="lab" for="name">Full name</label>
+          <input type="text" id="name" autocomplete="name" maxlength="80" placeholder="Your full name">
+        </div>
+
+        <div style="margin-bottom:16px">
+          <label class="lab" for="phone">Mobile number <span class="opt">(WhatsApp if you have it)</span></label>
+          <div class="phone">
+            <select id="cc" aria-label="Country code"></select>
+            <input type="tel" id="phone" inputmode="numeric" autocomplete="tel-national" placeholder="Mobile number" maxlength="18">
+          </div>
+          <div class="hint" id="phone-hint"></div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <label class="lab" for="email">Email</label>
+          <input type="email" id="email" autocomplete="email" maxlength="120" placeholder="you@example.com">
+        </div>
+
+        <div class="hp" aria-hidden="true"><label>Website <input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <div class="err" id="err2" role="alert"></div>
+        <div class="actions">
+          <button type="button" class="btn ghost" data-back="1">Back</button>
+          <button type="submit" class="btn" id="submit">Send my enquiry</button>
+        </div>
+        <p class="notice" id="notice">By sending this you agree that the agency may contact you about this enquiry.</p>
+      </section>
+    </form>
+
+    <div id="done" hidden class="center">
+      <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1 id="done-title" tabindex="-1">Thank you</h1>
+      <p class="lede" id="done-text">Your enquiry has been sent.</p>
+      <div class="summary" id="done-summary"></div>
+      <div class="actions" style="margin-top:16px"><button type="button" class="btn ghost" id="again" style="flex:1">Send another enquiry</button></div>
+    </div>
   </div>
+</main>
 
 <script>
+(function () {
+  "use strict";
 
-/* =========================================================
-   ✅ SUPABASE CONFIG
-========================================================= */
+  /* ---------- configuration ---------- */
+  var SUPABASE_URL = "https://ypwpuexsjkrhogfiagqu.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_IWlZAjFrbRwCEK7BlDdu8Q_r0PXfJkA";
+  // Where a finished enquiry is sent. The function saves it first, then passes it on to the lead pipeline,
+  // so the front door can change later without touching this form.
+  var LEAD_ENDPOINT = SUPABASE_URL + "/functions/v1/form-submit";
+  var VOICE_URL = SUPABASE_URL + "/functions/v1/form-voice-transcribe";
+  var MAX_VOICE_SECONDS = 90;
 
-const SUPABASE_URL = "https://ypwpuexsjkrhogfiagqu.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_IWlZAjFrbRwCEK7BlDdu8Q_r0PXfJkA";
+  var COUNTRIES = [
+    ["UAE", "971", ["uae", "united arab emirates", "emirates"]],
+    ["USA", "1", ["usa", "united states", "us", "america"]],
+    ["Canada", "1", ["canada"]],
+    ["UK", "44", ["uk", "united kingdom", "england", "britain", "scotland", "wales"]],
+    ["Australia", "61", ["australia"]],
+    ["India", "91", ["india"]],
+    ["Saudi Arabia", "966", ["saudi", "ksa"]],
+    ["Qatar", "974", ["qatar"]],
+    ["Oman", "968", ["oman"]],
+    ["Kuwait", "965", ["kuwait"]],
+    ["Bahrain", "973", ["bahrain"]],
+    ["Ireland", "353", ["ireland"]],
+    ["Germany", "49", ["germany"]],
+    ["France", "33", ["france"]],
+    ["Spain", "34", ["spain"]],
+    ["Italy", "39", ["italy"]],
+    ["Netherlands", "31", ["netherlands", "holland"]],
+    ["Switzerland", "41", ["switzerland"]],
+    ["Portugal", "351", ["portugal"]],
+    ["New Zealand", "64", ["new zealand"]],
+    ["Singapore", "65", ["singapore"]],
+    ["South Africa", "27", ["south africa"]],
+    ["Pakistan", "92", ["pakistan"]],
+    ["Egypt", "20", ["egypt"]],
+    ["Other (I will add the code)", "", []]
+  ];
 
-const supabaseClient = supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function radio(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; }
+  function clean(s) { return String(s || "").replace(/[—–]/g, ", ").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim(); }
+  function show(el, on) { el.hidden = !on; }
 
-/* =========================================================
-   ✅ CLIENT DETECTION
-========================================================= */
+  var params = new URLSearchParams(window.location.search);
+  // The agency id can come from ?client_id=, ?c=, ?id= or the path (form.revalert.net/client_A).
+  function resolveClientId() {
+    var q = params.get("client_id") || params.get("c") || params.get("id") || "";
+    if (!q) {
+      var p = "";
+      try { p = decodeURIComponent(window.location.pathname.replace(/^\/+|\/+$/g, "")); } catch (e) { p = ""; }
+      if (p && p !== "index.html" && /^[A-Za-z0-9_-]{1,64}$/.test(p)) q = p;
+    }
+    // WhatsApp and email often stick a dot, bracket or space on the end of a link.
+    return q.trim().replace(/^[^\w-]+/, "").replace(/[^\w-]+$/, "").slice(0, 64);
+  }
+  var urlClientId = resolveClientId();
+  function uuid() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  var submissionId = uuid();
+  var client = null;       // { client_id, client_name, country, currency }
+  var step = 1;
+  var submitting = false;
+  var lastSent = null;
+  var voiceEnabled = false;
+  var touched = {};        // fields the person set or changed themselves: we never overwrite these
+  var aiFilled = false;
 
-const params = new URLSearchParams(window.location.search);
-
-const clientId = params.get("client_id");
-
-const hostname = window.location.hostname;
-
-let activeClientId = null;
-
-/* =========================================================
-   ✅ DOM ELEMENTS
-========================================================= */
-
-const phoneInput = document.getElementById("phone");
-const submitBtn = document.getElementById("submitBtn");
-const errorMsg = document.getElementById("error-msg");
-const clientLabel = document.getElementById("client-label");
-
- 
-   async function validateClient() {
-
-  let query;
-
-  if (clientId) {
-
-    query = supabaseClient
-      .from("client_config")
-      .select("*")
-      .eq("client_id", clientId)
-      .single();
-
-  } else {
-
-    query = supabaseClient
-      .from("client_config")
-      .select("*")
-      .eq("custom_domain", hostname)
-      .single();
+  /* ---------- agency lookup (id, name, country and currency only) ---------- */
+  // Result is one of: { state: "ok", c }, { state: "missing" } (no such agency), { state: "error" } (network or server).
+  function lookupOnce(id) {
+    return fetch(SUPABASE_URL + "/rest/v1/rpc/fn_public_form_client", {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_client_id: id || null, p_hostname: id ? null : window.location.hostname })
+    }).then(function (r) {
+      if (!r.ok) return { state: "error" };
+      return r.json().then(function (j) { return j && j.client_id ? { state: "ok", c: j } : { state: "missing" }; });
+    }).catch(function () { return { state: "error" }; });
+  }
+  function lookupClient() {
+    return lookupOnce(urlClientId)
+      .then(function (res) { return res.state === "error" ? new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return lookupOnce(urlClientId); }) : res; })
+      .then(function (res) {
+        var low = urlClientId.toLowerCase();
+        return res.state === "missing" && urlClientId && low !== urlClientId ? lookupOnce(low) : res;
+      });
   }
 
-  const { data, error } = await query;
-
-  if (error || !data) {
-
-    document.body.innerHTML = `
-      <div class="loading">
-        Client Not Found
-      </div>
-    `;
-
-    return false;
+  function countryCodeFor(country) {
+    var s = String(country || "").toLowerCase().trim();
+    if (!s) return null;
+    for (var i = 0; i < COUNTRIES.length; i++) {
+      var keys = COUNTRIES[i][2];
+      for (var k = 0; k < keys.length; k++) { if (s === keys[k] || (keys[k].length > 3 && s.indexOf(keys[k]) !== -1)) return COUNTRIES[i][1]; }
+    }
+    return null;
   }
 
-  activeClientId = data.client_id;
+  function setupClient(c) {
+    client = c;
+    var name = clean(c.client_name) || "your agency";
+    $("brand-text").innerHTML = "";
+    var strong = document.createElement("strong"); strong.textContent = name;
+    $("brand-text").appendChild(strong);
+    $("brand-text").appendChild(document.createTextNode(" · Property enquiry"));
+    document.title = name + " · Property enquiry";
+    $("lede3").textContent = "Your details go only to " + name + ".";
+    $("notice").textContent = "By sending this you agree that " + name + " may contact you about this enquiry.";
 
-  clientLabel.innerText =
-    `Connected to ${data.client_name}`;
+    var sel = $("cc"); sel.innerHTML = "";
+    var def = countryCodeFor(c.country);
+    COUNTRIES.forEach(function (row) {
+      var o = document.createElement("option");
+      o.value = row[1];
+      o.textContent = row[1] ? (row[0] + " +" + row[1]) : row[0];
+      sel.appendChild(o);
+    });
+    // The first matching row wins for shared codes (USA before Canada).
+    sel.value = def !== null ? def : "";
+    if (def === null) { var other = COUNTRIES.length - 1; sel.selectedIndex = other; }
+    updatePhoneHint();
 
-  console.log("VALID CLIENT:", data.client_name);
-
-  return true;
-}
-
- 
-
-phoneInput.addEventListener("input", function () {
-
-  let value = this.value.replace(/\D/g, "");
-
-  if (value.startsWith("0")) {
-    value = value.replace(/^0+/, "");
+    if (c.currency) { $("cur").textContent = c.currency; show($("cur"), true); }
   }
 
-  this.value = value;
-
-  validatePhone();
-});
-
-/* =========================================================
-   ✅ PHONE VALIDATION
-========================================================= */
-
-function validatePhone() {
-
-  const phone = phoneInput.value;
-
-  if (/^\d{10,15}$/.test(phone)) {
-
-    errorMsg.innerText = "✓ Valid number";
-    errorMsg.style.color = "#4ade80";
-
-    submitBtn.disabled = false;
-    submitBtn.style.opacity = "1";
-    submitBtn.style.cursor = "pointer";
-
-  } else {
-
-    errorMsg.innerText =
-      "Enter full number with country code";
-
-    errorMsg.style.color = "#ff4d4d";
-
-    submitBtn.disabled = true;
-    submitBtn.style.opacity = "0.5";
-    submitBtn.style.cursor = "not-allowed";
+  /* ---------- budget ---------- */
+  function budgetDigits() { return $("budget").value.replace(/\D/g, "").replace(/^0+/, ""); }
+  function compactMoney(n) {
+    if (!n) return "";
+    var inr = client && (String(client.currency || "").toUpperCase() === "INR");
+    function trim(x) { return (Math.round(x * 100) / 100).toString(); }
+    if (inr) {
+      if (n >= 1e7) return trim(n / 1e7) + " crore";
+      if (n >= 1e5) return trim(n / 1e5) + " lakh";
+      return n.toLocaleString("en-US");
+    }
+    if (n >= 1e9) return trim(n / 1e9) + " billion";
+    if (n >= 1e6) return trim(n / 1e6) + " million";
+    if (n >= 1e3) return trim(n / 1e3) + " thousand";
+    return String(n);
   }
-}
+  $("budget").addEventListener("input", function () {
+    var d = budgetDigits();
+    this.value = d ? Number(d).toLocaleString("en-US") : "";
+    $("compact").textContent = d ? "About " + compactMoney(Number(d)) : "";
+    if (d) $("budgetUnsure").checked = false;
+  });
+  $("budgetUnsure").addEventListener("change", function () {
+    if (this.checked) { $("budget").value = ""; $("compact").textContent = ""; }
+  });
 
-/* =========================================================
-   ✅ SUBMIT LEAD
-========================================================= */
+  /* ---------- buy or rent changes what we ask ---------- */
+  function clearGroup(name) { qsa('input[name="' + name + '"]').forEach(function (i) { i.checked = false; }); }
+  function syncIntent() {
+    var rent = radio("intent") === "rent";
+    $("form").classList.toggle("is-rent", rent);
+    show($("period-row"), rent);
+    $("budget-label").textContent = rent ? "Your rent budget, up to" : "Your budget, up to";
+    if (rent) { clearGroup("purpose"); clearGroup("status"); clearGroup("financing"); }
+    else { clearGroup("furnish"); clearGroup("period"); }
+  }
+  qsa('input[name="intent"]').forEach(function (i) { i.addEventListener("change", syncIntent); });
 
-async function submitLead() {
+  /* ---------- property type controls bedrooms ---------- */
+  function syncBeds() {
+    var t = radio("type");
+    var noBeds = t === "plot of land" || t === "commercial property";
+    show($("beds-set"), !noBeds);
+    if (noBeds) qsa('input[name="beds"]').forEach(function (i) { i.checked = false; });
+  }
+  qsa('input[name="type"]').forEach(function (i) { i.addEventListener("change", syncBeds); });
 
-  let name = document.getElementById("name").value.trim();
-  let phone = phoneInput.value.trim();
-  let email = document.getElementById("email").value.trim();
-  let requirement = document.getElementById("requirement").value.trim();
-  let timeline = document.getElementById("timeline").value;
+  /* ---------- what the person does by hand always wins over what we filled in ---------- */
+  ["input", "change"].forEach(function (evt) {
+    $("form").addEventListener(evt, function (e) {
+      if (!e.isTrusted) return;
+      var sec = e.target && e.target.closest ? e.target.closest(".step") : null;
+      if (sec) { var n = sec.getAttribute("data-step"); setErr(n, ""); }
+      if (e.target && e.target.classList) e.target.classList.remove("invalid");
+      var box = e.target && e.target.closest ? e.target.closest("[data-field]") : null;
+      if (box) { touched[box.getAttribute("data-field")] = true; box.classList.remove("ai"); }
+    });
+  });
 
-  if (!name || !phone || !email || !requirement || !timeline) {
+  /* ---------- steps ---------- */
+  function goStep(n) {
+    step = n;
+    qsa(".step").forEach(function (s) { s.classList.toggle("active", Number(s.getAttribute("data-step")) === n); });
+    qsa(".progress .seg").forEach(function (s, i) { s.classList.toggle("done", i + 1 < n); s.classList.toggle("now", i + 1 === n); });
+    var h = $("h" + n); if (h) { h.focus({ preventScroll: true }); }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function setErr(n, msg) { $("err" + n).textContent = msg || ""; }
 
-    errorMsg.innerText = "Please fill all fields";
-    errorMsg.style.color = "#ff4d4d";
+  $("next1").addEventListener("click", function () {
+    var hasType = !!radio("type");
+    var story = clean($("story").value);
+    if (!hasType && story.length < 10 && !clean($("area").value)) {
+      setErr(1, "Please tell us what you want, or pick a property type.");
+      return;
+    }
+    if (!radio("intent")) {
+      setErr(1, "Please choose whether you want to buy or rent.");
+      var it = document.querySelector('[data-field="intent"]'); if (it && it.scrollIntoView) it.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (!radio("timeline")) {
+      setErr(1, "Please choose when you want to move forward.");
+      var t = document.querySelector('[data-field="timeline"]'); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setErr(1, ""); goStep(2);
+  });
+  qsa("[data-back]").forEach(function (b) { b.addEventListener("click", function () { goStep(Number(b.getAttribute("data-back"))); }); });
 
-    return;
+  /* ---------- phone ---------- */
+  function phoneParts() {
+    var code = $("cc").value;
+    var raw = $("phone").value.replace(/\D/g, "");
+    var national = raw;
+    if (code) {
+      if (national.indexOf(code) === 0 && national.length >= code.length + 9) national = national.slice(code.length);
+      national = national.replace(/^0+/, "");
+    }
+    var full = (code || "") + national;
+    return { code: code, national: national, full: full };
+  }
+  function phoneValid() { var p = phoneParts(); return /^\d{10,15}$/.test(p.full); }
+  function updatePhoneHint() {
+    var code = $("cc").value;
+    $("phone-hint").textContent = code ? "We will use +" + code + " followed by your number." : "Start with your country code, for example 44 for the UK.";
+  }
+  $("cc").addEventListener("change", updatePhoneHint);
+  $("phone").addEventListener("input", function () { this.classList.remove("invalid"); setErr(2, ""); });
+
+  /* ---------- compose the requirement the scoring reads ---------- */
+  function composeRequirement() {
+    var intent = radio("intent"), type = radio("type"), beds = radio("beds"), purpose = radio("purpose");
+    var area = clean($("area").value), story = clean($("story").value);
+    var bedsText = "";
+    if (beds === "studio") bedsText = "studio";
+    else if (beds) bedsText = beds + " bed";
+    var what;
+    if (beds === "studio") what = "a studio" + (type && type !== "apartment" ? " " + type : " apartment");
+    else if (bedsText && type) what = "a " + bedsText + " " + type;
+    else if (bedsText) what = "a " + bedsText + " property";
+    else if (type) what = "a " + type;
+    else what = "a property";
+    var verb = intent === "buy" ? "Looking to buy " : intent === "rent" ? "Looking to rent " : "Looking for ";
+    var s = [];
+    s.push(verb + what + (area ? " in " + area : "") + (purpose && intent !== "rent" ? ", " + purpose : "") + ".");
+    var d = budgetDigits();
+    if (d) {
+      var per = intent === "rent" && radio("period") ? " per " + radio("period") : "";
+      s.push("Budget up to " + (client && client.currency ? client.currency + " " : "") + Number(d).toLocaleString("en-US") + per + ".");
+    } else if ($("budgetUnsure").checked) s.push("Budget not decided yet.");
+    var tl = radio("timeline"); if (tl) s.push("Timeline: " + tl + ".");
+    var st = radio("status"); if (st) s.push(st === "off-plan" ? "Interested in off-plan (under construction)." : "Wants a property that is ready to move in.");
+    var fin = radio("financing"); if (fin) s.push(fin);
+    var fu = radio("furnish"); if (fu) s.push("Wants it " + fu + ".");
+    var ct = radio("contact"), ctime = radio("ctime");
+    var when = ctime ? (ctime === "any time" ? " at any time" : " in the " + ctime) : "";
+    if (ct) s.push("Prefers to be contacted by " + ct + when + ".");
+    else if (ctime) s.push("Best time to reach them: " + ctime + ".");
+    if (story) s.push("In their own words: " + story);
+    return s.join(" ").slice(0, 2000);
   }
 
-  try {
+  /* ---------- submit ---------- */
+  function fail(msg) { setErr(2, msg); submitting = false; $("submit").disabled = false; $("submit").textContent = "Send my enquiry"; }
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (submitting) return;
+    var name = clean($("name").value), email = $("email").value.trim();
+    qsa(".invalid").forEach(function (e) { e.classList.remove("invalid"); });
+    if (name.length < 2) { $("name").classList.add("invalid"); setErr(2, "Please enter your full name."); $("name").focus(); return; }
+    if (!phoneValid()) { $("phone").classList.add("invalid"); setErr(2, "Please check your mobile number. Include the country code."); $("phone").focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("email").classList.add("invalid"); setErr(2, "Please enter a valid email address."); $("email").focus(); return; }
+    if ($("website").value) { showDone(name, true); return; } // honeypot: pretend success, send nothing
+    setErr(2, "");
+    submitting = true; $("submit").disabled = true; $("submit").textContent = "Sending...";
 
-    await fetch(
-      "https://hook.eu1.make.com/1zsb9m21iybs2abb9i3k4aaxeubucg5q",
-      {
-        method: "POST",
+    var p = phoneParts();
+    var payload = {
+      client_id: client.client_id,
+      name: name,
+      phone: p.full,
+      email: email,
+      requirement: composeRequirement(),
+      timeline: radio("timeline"),
+      // extra, structured details (ignored by receivers that do not use them yet)
+      submission_id: submissionId,
+      intent: radio("intent") || null,
+      property_status: radio("status") || null,
+      furnishing: radio("furnish") || null,
+      budget_period: radio("period") || null,
+      contact_time: radio("ctime") || null,
+      purpose: radio("purpose") || null,
+      property_type: radio("type") || null,
+      bedrooms: radio("beds") || null,
+      area: clean($("area").value) || null,
+      budget: budgetDigits() ? Number(budgetDigits()) : null,
+      budget_currency: (client && client.currency) || null,
+      financing: radio("financing") || null,
+      contact_preference: radio("contact") || null,
+      used_voice: voiceUsed,
+      source: "smart_form_v5"
+    };
+    fetch(LEAD_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j && j.ok) { lastSent = payload; showDone(name, false); return; }
+          if (res.status === 429) { fail("You have sent several enquiries in a short time. Please wait a little while and try again."); return; }
+          throw new Error("not accepted " + res.status);
+        });
+      })
+      .catch(function () { fail("Something went wrong and your enquiry was not sent. Please check your connection and try again."); });
+  });
 
-        headers: {
-          "Content-Type": "application/json"
-        },
+  function showDone(name, quiet) {
+    submitting = false;
+    show($("form"), false); show($("done"), true);
+    var first = clean(name).split(" ")[0] || "";
+    $("done-title").textContent = first ? "Thank you, " + first : "Thank you";
+    var agency = client ? clean(client.client_name) : "The agency";
+    var ct = radio("contact");
+    $("done-text").textContent = agency + " has your enquiry. An agent will contact you " + (ct ? "by " + ct : "soon") + ".";
+    var sum = $("done-summary"); sum.innerHTML = "";
+    var b = document.createElement("b"); b.textContent = "What you sent"; sum.appendChild(b);
+    var t = document.createElement("div"); t.textContent = (lastSent ? lastSent.requirement : composeRequirement()); sum.appendChild(t);
+    $("done-title").focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("again").addEventListener("click", function () {
+    qsa('input[type=radio],input[type=checkbox]').forEach(function (i) { i.checked = false; });
+    ["area", "budget", "story", "name", "phone", "email", "website"].forEach(function (id) { $(id).value = ""; });
+    qsa("[data-field]").forEach(function (b) { b.classList.remove("ai"); });
+    touched = {}; aiFilled = false; $("more").open = false; submissionId = uuid(); syncIntent();
+    $("compact").textContent = ""; voiceUsed = false; lastSent = null; syncBeds(); updateFillRow();
+    $("voice-status").textContent = ""; $("voice-status").className = "voice-status";
+    show($("done"), false); show($("form"), true); $("submit").disabled = false; $("submit").textContent = "Send my enquiry"; goStep(1);
+  });
 
-        body: JSON.stringify({
-          client_id: activeClientId,
-          name,
-          phone,
-          email,
-          requirement,
-          timeline
-        })
+  /* ---------- fill the visible fields from what the person said ---------- */
+  function mark(key) { var b = document.querySelector('[data-field="' + key + '"]'); if (b) b.classList.add("ai"); }
+  function setChoice(name, value, key) {
+    if (!value || touched[key]) return false;
+    var hit = qsa('input[name="' + name + '"]').filter(function (i) { return i.value === value; })[0];
+    if (!hit) return false;
+    hit.checked = true; mark(key); return true;
+  }
+  function applyFields(f) {
+    if (!f || typeof f !== "object") return 0;
+    var n = 0;
+    if (setChoice("intent", f.intent, "intent")) { n++; syncIntent(); }
+    if (setChoice("type", f.property_type, "type")) { n++; syncBeds(); }
+    if (setChoice("beds", f.bedrooms, "beds")) n++;
+    if (typeof f.area === "string" && f.area && !touched.area) { $("area").value = clean(f.area).slice(0, 120); mark("area"); n++; }
+    var b = Number(f.budget);
+    if (b > 0 && isFinite(b) && !touched.budget) {
+      $("budget").value = Math.round(b).toLocaleString("en-US");
+      $("compact").textContent = "About " + compactMoney(Math.round(b));
+      $("budgetUnsure").checked = false; mark("budget"); n++;
+      if (radio("intent") === "rent") setChoice("period", f.budget_period, "period");
+    }
+    if (setChoice("timeline", f.timeline, "timeline")) n++;
+    var more = 0;
+    if (radio("intent") !== "rent") {
+      if (setChoice("purpose", f.purpose, "purpose")) more++;
+      if (setChoice("status", f.property_status, "status")) more++;
+      if (setChoice("financing", f.financing, "financing")) more++;
+    } else if (setChoice("furnish", f.furnishing, "furnish")) more++;
+    if (setChoice("contact", f.contact_preference, "contact")) more++;
+    if (setChoice("ctime", f.contact_time, "ctime")) more++;
+    if (more) { $("more").open = true; n += more; }
+    if (n) aiFilled = true;
+    return n;
+  }
+  function revealDetails() {
+    var d = $("details");
+    if (d && d.scrollIntoView) d.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  var FRIENDLY = {
+    no_speech: "We could not hear anything. Please try again, or type instead.",
+    too_short: "That was too short. Please try again, or type instead.",
+    too_long: "That recording was too long. Please keep it under 90 seconds.",
+    too_many: "You have used this a few times already. Please choose the details below.",
+    agency_limit: "This is busy right now. Please choose the details below.",
+    voice_not_configured: "This is not available right now. Please choose the details below."
+  };
+  function handleResult(res, fromVoice) {
+    var j = res.j || {};
+    if (res.ok && j.text) {
+      if (fromVoice) {
+        var ta = $("story"), cur = ta.value.trim();
+        ta.value = (cur ? cur + " " : "") + j.text;
+        voiceUsed = true;
       }
-    );
-
-    document.getElementById("success-msg").style.display = "block";
-
-    document.getElementById("name").value = "";
-    phoneInput.value = "";
-    document.getElementById("email").value = "";
-    document.getElementById("requirement").value = "";
-    document.getElementById("timeline").value = "";
-
-    submitBtn.disabled = true;
-    submitBtn.style.opacity = "0.5";
-
-  } catch (err) {
-
-    errorMsg.innerText =
-      "Something went wrong. Please try again.";
-
-    errorMsg.style.color = "#ff4d4d";
+      var n = applyFields(j.fields);
+      updateFillRow();
+      if (n) { vstatus("Done. We filled in " + n + (n === 1 ? " detail" : " details") + " for you. Please check them below and change anything that is wrong.", "ok"); revealDetails(); }
+      else { vstatus(fromVoice ? "Done. We wrote out what you said, but could not fill in the details. Please choose them below." : "We could not find the details in that. Please choose them below.", fromVoice ? "ok" : "err"); revealDetails(); }
+      return;
+    }
+    vstatus(FRIENDLY[j.error] || (fromVoice ? "We could not write that out. Please type instead." : "We could not fill in the details. Please choose them below."), "err");
   }
-}
+  function postJson(body, fromVoice, done) {
+    return fetch(VOICE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) { done(); handleResult(res, fromVoice); })
+      .catch(function () { done(); vstatus("We could not reach the service. Please check your connection and choose the details below.", "err"); });
+  }
 
-/* =========================================================
-   ✅ INIT
-========================================================= */
+  /* ---------- the typed-text button ---------- */
+  function updateFillRow() {
+    var ok = voiceEnabled && clean($("story").value).length >= 15;
+    show($("fill-row"), ok);
+  }
+  $("story").addEventListener("input", updateFillRow);
+  $("fill").addEventListener("click", function () {
+    var text = clean($("story").value);
+    if (text.length < 15) return;
+    $("fill").disabled = true; vstatus("Reading what you wrote...");
+    postJson({ client_id: client.client_id, currency: (client && client.currency) || "", text: text }, false, function () { $("fill").disabled = false; });
+  });
 
-validateClient();
+  /* ---------- voice (record, send, we write it out and fill the fields) ---------- */
+  var voiceUsed = false;
+  var rec = null, chunks = [], stream = null, tick = null, startedAt = 0, cancelled = false;
 
+  function vstatus(msg, cls) { var el = $("voice-status"); el.textContent = msg || ""; el.className = "voice-status" + (cls ? " " + cls : ""); }
+  function pickMime() {
+    var list = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
+    return "";
+  }
+  function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r; }
+  function setRecUi(on) {
+    $("mic").classList.toggle("rec", on);
+    $("mic-label").textContent = on ? "Tap when you are done" : "Tap and tell us what you want";
+    $("mic").setAttribute("aria-label", on ? "Stop recording" : "Record your answer by voice");
+    var pulse = $("mic").querySelector(".pulse");
+    if (on && !pulse) { var s = document.createElement("span"); s.className = "pulse"; $("mic").insertBefore(s, $("mic").firstChild); }
+    if (!on && pulse) pulse.remove();
+    var svg = $("mic").querySelector("svg"); svg.style.display = on ? "none" : "";
+    show($("timer"), on); show($("mic-cancel"), on);
+  }
+  function releaseStream() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } if (tick) { clearInterval(tick); tick = null; } }
+
+  function startRec() {
+    vstatus("");
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) {
+      stream = s; chunks = []; cancelled = false;
+      var mime = pickMime();
+      try { rec = mime ? new MediaRecorder(s, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(s); }
+      catch (e) { releaseStream(); vstatus("Voice is not available on this device. Please type instead.", "err"); return; }
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = function () {
+        var type = rec.mimeType || mime || "audio/webm";
+        releaseStream(); setRecUi(false);
+        if (cancelled) { vstatus(""); return; }
+        var blob = new Blob(chunks, { type: type });
+        sendClip(blob);
+      };
+      rec.start(1000); startedAt = Date.now(); setRecUi(true); $("timer").textContent = "0:00 / " + fmt(MAX_VOICE_SECONDS);
+      tick = setInterval(function () {
+        var sec = Math.floor((Date.now() - startedAt) / 1000);
+        $("timer").textContent = fmt(sec) + " / " + fmt(MAX_VOICE_SECONDS);
+        if (sec >= MAX_VOICE_SECONDS) stopRec(false);
+      }, 250);
+    }).catch(function (e) {
+      var denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+      vstatus(denied ? "The microphone is blocked. Allow it in your browser settings, or type instead." : "We could not use the microphone. Please type instead.", "err");
+    });
+  }
+  function stopRec(isCancel) { cancelled = !!isCancel; if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (e) { releaseStream(); setRecUi(false); } } }
+
+  function sendClip(blob) {
+    if (blob.size < 1500) { vstatus("That was too short. Please try again, or type instead.", "err"); return; }
+    $("mic").disabled = true; vstatus("Writing out what you said and filling in the details...");
+    var fd = new FormData(); fd.append("client_id", client.client_id); fd.append("currency", (client && client.currency) || ""); fd.append("audio", blob, "clip");
+    fetch(VOICE_URL, { method: "POST", body: fd })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) { $("mic").disabled = false; handleResult(res, true); })
+      .catch(function () { $("mic").disabled = false; vstatus("We could not reach the service. Please check your connection or type instead.", "err"); });
+  }
+
+  $("mic").addEventListener("click", function () { if (rec && rec.state === "recording") stopRec(false); else startRec(); });
+  $("mic-cancel").addEventListener("click", function () { stopRec(true); });
+  window.addEventListener("pagehide", function () { stopRec(true); });
+
+  function initVoice() {
+    fetch(VOICE_URL + "?client_id=" + encodeURIComponent(client.client_id)).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!(j && j.enabled)) return;
+        voiceEnabled = true;
+        $("lede1").textContent = "Just say it or type it, in your own words. We fill in the details below for you to check.";
+        var canRecord = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder !== "undefined";
+        if (canRecord) { show($("mic-row"), true); show($("voice-note"), true); }
+        updateFillRow();
+      })
+      .catch(function () {});
+  }
+
+  /* ---------- start ---------- */
+  function boot() {
+    show($("loading"), true); show($("notfound"), false); show($("loaderr"), false); show($("form"), false);
+    lookupClient().then(function (res) {
+      show($("loading"), false);
+      if (res.state === "ok") { setupClient(res.c); show($("form"), true); syncIntent(); initVoice(); return; }
+      $("brand-text").textContent = "Property enquiry";
+      if (res.state === "missing") {
+        if (urlClientId) { $("nf-title").textContent = "We could not find this agency"; $("nf-text").textContent = "The link may be incomplete. Please open the link your agency sent you again, or ask them to send it once more."; }
+        else { $("nf-title").textContent = "Please use the link from your agency"; $("nf-text").textContent = "This page needs the personal link your agency sent you. Please open that link, or ask them to send it again."; }
+        show($("notfound"), true);
+      } else { show($("loaderr"), true); }
+    });
+  }
+  $("retry").addEventListener("click", boot);
+  boot();
+})();
 </script>
-
 </body>
 </html>
